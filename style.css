@@ -1,0 +1,1060 @@
+/* =====================================================================
+   style.css: one stylesheet for the whole applets project
+
+   Pages (each sets a class on <body> where its rules need scoping):
+     index.html          .page-library    applet list + viewer
+     exif-plotter.html   .page-plotter    multi-photo route plotter
+     exif-metadata.html  .page-metadata   single-photo metadata + weather
+
+   Sections:
+     1. Design tokens
+     2. Base
+     3. Shared components (buttons, notice, progress, drop overlay, map shell)
+     4. Library page
+     5. Photo plotter page
+     6. Photo metadata page
+   ===================================================================== */
+
+
+/* =====================================================================
+   1. Design tokens
+   ===================================================================== */
+:root {
+    /* Primary: the usual blue */
+    --color-primary: #0d6efd;
+    --color-primary-dark: #0a58ca;
+    --color-primary-tint: rgba(13, 110, 253, 0.08);
+    --color-primary-tint-strong: rgba(13, 110, 253, 0.12);
+
+    /* Secondary: neutral grey */
+    --color-secondary: #6c757d;
+    --color-secondary-dark: #565e64;
+
+    --paper-grey-100: #f5f5f5;
+    --paper-white: #ffffff;
+
+    --primary-text: rgba(0, 0, 0, 0.87);
+    --secondary-text: var(--color-secondary);
+    --divider: rgba(0, 0, 0, 0.12);
+
+    /* Warnings (notices) */
+    --warning-bg: #fff8e1;
+    --warning-border: #ffd54f;
+    --warning-text: #6b4500;
+
+    /* Paper elevation, z1 to z4 */
+    --shadow-1: 0 2px 2px 0 rgba(0,0,0,.14), 0 1px 5px 0 rgba(0,0,0,.12), 0 3px 1px -2px rgba(0,0,0,.2);
+    --shadow-2: 0 4px 5px 0 rgba(0,0,0,.14), 0 1px 10px 0 rgba(0,0,0,.12), 0 2px 4px -1px rgba(0,0,0,.4);
+    --shadow-3: 0 6px 10px 0 rgba(0,0,0,.14), 0 1px 18px 0 rgba(0,0,0,.12), 0 3px 5px -1px rgba(0,0,0,.4);
+    --shadow-4: 0 8px 10px 1px rgba(0,0,0,.14), 0 3px 14px 2px rgba(0,0,0,.12), 0 5px 5px -3px rgba(0,0,0,.4);
+
+    --ease-standard: cubic-bezier(0.4, 0, 0.2, 1);
+
+    /* Layout */
+    --toolbar-height: 64px;                          /* library toolbar */
+    --list-width: clamp(260px, 28vw, 360px);         /* library applet list */
+    --sidebar-width: clamp(320px, 30vw, 400px);      /* applet sidebars */
+}
+
+
+/* =====================================================================
+   2. Base
+   ===================================================================== */
+*, *::before, *::after { box-sizing: border-box; }
+
+[hidden] { display: none !important; }
+
+html, body { height: 100%; }
+
+body {
+    margin: 0;
+    font-family: 'Roboto', 'Noto', sans-serif;
+    font-size: 14px;
+    line-height: 1.5;
+    color: var(--primary-text);
+    background: var(--paper-grey-100);
+    -webkit-font-smoothing: antialiased;
+}
+
+/* The library fills the viewport as a toolbar plus a main area */
+.page-library {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    height: 100dvh;
+}
+
+
+/* =====================================================================
+   3. Shared components
+   ===================================================================== */
+
+/* ---------- Buttons: .btn (applets) ---------- */
+.btn {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    height: 40px;
+    padding: 0 16px;
+    border: 0;
+    border-radius: 2px;
+    font: inherit;
+    font-size: 14px;
+    font-weight: 500;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: background-color 0.2s var(--ease-standard), box-shadow 0.2s var(--ease-standard);
+    -webkit-tap-highlight-color: transparent;
+}
+
+/* The one filled button on a page: the primary action */
+.btn-primary {
+    flex: 1;
+    background: var(--color-primary);
+    color: var(--paper-white);
+    box-shadow: var(--shadow-1);
+}
+
+.btn-flat {
+    background: transparent;
+    color: var(--color-secondary-dark);
+}
+
+.btn-text {
+    height: 36px;
+    padding: 0 12px;
+    background: transparent;
+    color: var(--color-primary);
+}
+
+.btn:disabled {
+    opacity: 0.4;
+    cursor: default;
+}
+
+.icon-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--color-secondary);
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+}
+
+.btn:focus-visible,
+.icon-btn:focus-visible,
+.photo-select:focus-visible,
+.map-fit:focus-visible {
+    outline: 2px solid var(--color-primary-dark);
+    outline-offset: 2px;
+}
+
+/* ---------- Notice (warnings and messages) ---------- */
+.notice {
+    display: flex;
+    align-items: flex-start;
+    gap: 4px;
+    margin: 0 16px 12px;
+    padding: 8px 4px 8px 12px;
+    border: 1px solid var(--warning-border);
+    border-radius: 2px;
+    background: var(--warning-bg);
+    color: var(--warning-text);
+}
+
+.notice p {
+    flex: 1;
+    margin: 6px 0;
+    overflow-wrap: anywhere;
+}
+
+.notice-close {
+    width: 32px;
+    height: 32px;
+    color: var(--warning-text);
+}
+
+/* ---------- Progress (indeterminate bar) ---------- */
+.progress {
+    position: absolute;
+    left: 0;
+    right: 0;
+    height: 3px;
+    overflow: hidden;
+    opacity: 0;
+    transition: opacity 0.2s var(--ease-standard);
+}
+
+.progress-bar {
+    width: 40%;
+    height: 100%;
+    background: var(--color-primary);
+    animation: progress 1.2s var(--ease-standard) infinite;
+}
+
+@keyframes progress {
+    from { transform: translateX(-100%); }
+    to   { transform: translateX(250%); }
+}
+
+/* Applets: bar sits at the top of the sidebar */
+.sidebar .progress { top: 0; }
+.sidebar.busy .progress { opacity: 1; }
+
+/* Library: bar sits under the viewer header */
+.viewer-header .progress { bottom: -1px; }
+.viewer-panel.loading .progress { opacity: 1; }
+
+/* ---------- Drop overlay (drag and drop onto the page) ---------- */
+.drop-overlay {
+    position: fixed;
+    inset: 12px;
+    z-index: 3000;
+    display: grid;
+    place-items: center;
+    border: 2px dashed var(--color-primary);
+    border-radius: 4px;
+    background: rgba(255, 255, 255, 0.88);
+    color: var(--color-primary-dark);
+    font-size: 20px;
+    font-weight: 500;
+    pointer-events: none;
+}
+
+/* ---------- Map applet shell: sidebar and map ---------- */
+.app {
+    display: grid;
+    grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
+    height: 100vh;
+    height: 100dvh;
+}
+
+.sidebar {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    background: var(--paper-white);
+    box-shadow: var(--shadow-1);
+}
+
+.map-wrap {
+    position: relative;
+    min-height: 0;
+}
+
+#map {
+    position: absolute;
+    inset: 0;
+}
+
+.sidebar-header { padding: 16px 16px 0; }
+
+.sidebar h1 {
+    margin: 0;
+    font-size: 20px;
+    font-weight: 500;
+    line-height: 1.3;
+}
+
+.lede {
+    margin: 4px 0 0;
+    color: var(--secondary-text);
+}
+
+.actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 16px;
+    background: var(--paper-white);
+}
+
+/* ---------- Map popup ---------- */
+.popup { font-family: 'Roboto', sans-serif; }
+
+.popup img {
+    display: block;
+    width: 200px;
+    max-width: 100%;
+    max-height: 150px;
+    margin-bottom: 8px;
+    object-fit: cover;
+    border-radius: 2px;
+}
+
+.popup-meta {
+    color: var(--secondary-text);
+    font-size: 12px;
+}
+
+/* ---------- Shared: hover, touch, phones, reduced motion ---------- */
+@media (hover: hover) {
+    .btn-primary:hover { background: var(--color-primary-dark); box-shadow: var(--shadow-2); }
+    .btn-flat:hover:not(:disabled) { background: rgba(0, 0, 0, 0.06); }
+    .btn-text:hover { background: var(--color-primary-tint); }
+    .icon-btn:hover { background: rgba(0, 0, 0, 0.06); }
+}
+
+@media (pointer: coarse) {
+    .btn { height: 48px; }
+    .btn-text { height: 44px; }
+    .icon-btn { width: 48px; height: 48px; }
+    .notice-close { width: 40px; height: 40px; }
+}
+
+@media (max-width: 800px) {
+    .app {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: minmax(220px, 42dvh) minmax(0, 1fr);
+    }
+
+    .map-wrap { order: -1; }
+
+    .sidebar { overflow-y: auto; }
+
+    .lede { display: none; }
+
+    /* Keep the primary action reachable while the content scrolls */
+    .actions {
+        position: sticky;
+        top: 0;
+        z-index: 1;
+    }
+}
+
+
+/* =====================================================================
+   4. Library page (index.html)
+   ===================================================================== */
+
+/* ---------- Toolbar (paper-toolbar) ---------- */
+.paper-toolbar {
+    flex: none;
+    position: relative;
+    z-index: 3;
+    padding: 0 max(16px, env(safe-area-inset-right)) 0 max(16px, env(safe-area-inset-left));
+    padding-top: env(safe-area-inset-top);
+    background: var(--color-primary);
+    color: var(--paper-white);
+    box-shadow: var(--shadow-2);
+}
+
+.toolbar-top {
+    display: flex;
+    align-items: center;
+    height: var(--toolbar-height);
+    gap: 8px;
+}
+
+.toolbar-title {
+    margin: 0;
+    min-width: 0;
+    font-size: 20px;
+    font-weight: 500;
+    line-height: 1.2;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.toolbar-spacer { flex: 1; }
+
+.toolbar-link {
+    position: relative;
+    overflow: hidden;
+    display: inline-flex;
+    align-items: center;
+    flex-shrink: 0;
+    height: 40px;
+    padding: 0 16px;
+    border-radius: 2px;
+    color: inherit;
+    font-size: 14px;
+    font-weight: 500;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+    text-decoration: none;
+}
+
+.toolbar-link:focus-visible {
+    outline: 2px solid var(--paper-white);
+    outline-offset: 2px;
+}
+
+/* ---------- Two-column layout ---------- */
+.layout {
+    flex: 1;
+    min-height: 0;                       /* lets the panels scroll instead of the page */
+    display: grid;
+    grid-template-columns: var(--list-width) minmax(0, 1fr);
+    gap: 16px;
+    padding: 16px max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+}
+
+/* ---------- Paper material ---------- */
+.paper {
+    background: var(--paper-white);
+    border-radius: 2px;
+    box-shadow: var(--shadow-1);
+}
+
+.list-panel,
+.viewer-panel {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    min-width: 0;
+    overflow: hidden;
+}
+
+/* ---------- paper-input (floating label) ---------- */
+.list-header {
+    flex: none;
+    padding: 4px 16px 12px;
+    border-bottom: 1px solid var(--divider);
+}
+
+.paper-input {
+    position: relative;
+    padding-top: 20px;
+}
+
+.paper-input input {
+    width: 100%;
+    padding: 8px 0 6px;
+    border: 0;
+    border-bottom: 1px solid var(--color-secondary);
+    background: transparent;
+    font: inherit;
+    font-size: 16px;                     /* 16px stops iOS Safari zooming on focus */
+    color: var(--primary-text);
+    outline: none;
+    -webkit-appearance: none;
+    appearance: none;
+}
+
+.paper-input input::-webkit-search-cancel-button { cursor: pointer; }
+
+.paper-input label {
+    position: absolute;
+    left: 0;
+    top: 28px;
+    color: var(--secondary-text);
+    font-size: 16px;
+    pointer-events: none;
+    transform-origin: left top;
+    transition: transform 0.2s var(--ease-standard), color 0.2s var(--ease-standard);
+}
+
+.paper-input .underline {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 2px;
+    background: var(--color-primary);
+    transform: scaleX(0);
+    transition: transform 0.25s var(--ease-standard);
+}
+
+.paper-input input:focus ~ .underline { transform: scaleX(1); }
+
+.paper-input input:focus + label,
+.paper-input input:not(:placeholder-shown) + label {
+    transform: translateY(-20px) scale(0.75);
+}
+
+.paper-input input:focus + label { color: var(--color-primary); }
+
+.result-count {
+    margin: 8px 0 0;
+    color: var(--secondary-text);
+    font-size: 12px;
+}
+
+/* ---------- Applet list (paper-item) ---------- */
+.applet-list {
+    flex: 1;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+
+.applet-list li + li { border-top: 1px solid var(--divider); }
+
+.applet-item {
+    position: relative;
+    overflow: hidden;
+    display: block;
+    padding: 12px 16px 12px 12px;
+    border-left: 4px solid transparent;
+    color: inherit;
+    text-decoration: none;
+    transition: background-color 0.2s var(--ease-standard);
+    -webkit-tap-highlight-color: transparent;
+}
+
+.applet-item[aria-current="true"] {
+    border-left-color: var(--color-primary);
+    background: var(--color-primary-tint-strong);
+}
+
+.applet-item:focus-visible {
+    outline: 2px solid var(--color-primary-dark);
+    outline-offset: -2px;
+}
+
+.applet-item-title {
+    display: block;
+    font-size: 16px;
+    font-weight: 500;
+    line-height: 1.3;
+    overflow-wrap: anywhere;
+}
+
+.applet-item[aria-current="true"] .applet-item-title { color: var(--color-primary-dark); }
+
+.applet-item-desc {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    margin-top: 2px;
+    color: var(--secondary-text);
+    overflow-wrap: anywhere;
+}
+
+/* ---------- Empty and error states ---------- */
+.state-message,
+.viewer-empty {
+    padding: 32px 16px;
+    text-align: center;
+}
+
+.state-message h2,
+.viewer-empty h2 {
+    margin: 0 0 8px;
+    font-size: 20px;
+    font-weight: 500;
+}
+
+.state-message p,
+.viewer-empty p {
+    margin: 0;
+    color: var(--secondary-text);
+}
+
+/* ---------- Viewer ---------- */
+.viewer-header {
+    flex: none;
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 56px;
+    padding: 0 8px 0 16px;
+    border-bottom: 1px solid var(--divider);
+}
+
+.viewer-title {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    font-size: 20px;
+    font-weight: 500;
+    line-height: 1.3;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.viewer-empty {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+}
+
+.viewer-frame {
+    flex: 1;
+    width: 100%;
+    min-height: 0;
+    border: 0;
+    background: var(--paper-white);
+}
+
+/* Back button only exists on phones (see media query) */
+.back-btn { display: none; }
+
+/* ---------- paper-button (flat + ripple) ---------- */
+.paper-btn {
+    position: relative;
+    overflow: hidden;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    min-width: 88px;
+    height: 36px;
+    padding: 0 16px;
+    border: 0;
+    border-radius: 2px;
+    background: transparent;
+    color: var(--color-primary);
+    font: inherit;
+    font-size: 14px;
+    font-weight: 500;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
+    text-decoration: none;
+    cursor: pointer;
+    transition: background-color 0.2s var(--ease-standard);
+    -webkit-tap-highlight-color: transparent;
+}
+
+.paper-btn:focus-visible {
+    outline: 2px solid var(--color-primary-dark);
+    outline-offset: 2px;
+}
+
+.ripple {
+    position: absolute;
+    border-radius: 50%;
+    background: currentColor;
+    opacity: 0.2;
+    transform: scale(0);
+    pointer-events: none;
+    animation: ripple 0.55s var(--ease-standard) forwards;
+}
+
+@keyframes ripple {
+    to { transform: scale(1); opacity: 0; }
+}
+
+/* ---------- Library: hover, touch, phones ---------- */
+@media (hover: hover) {
+    .paper-btn:hover { background: var(--color-primary-tint); }
+    .toolbar-link:hover { background: rgba(255, 255, 255, 0.12); }
+    .applet-item:hover { background: var(--color-primary-tint); }
+    .applet-item[aria-current="true"]:hover { background: var(--color-primary-tint-strong); }
+}
+
+@media (pointer: coarse) {
+    .toolbar-link,
+    .paper-btn { height: 48px; }
+    .applet-item { padding-top: 14px; padding-bottom: 14px; }
+}
+
+/* Phones: one column, list OR viewer */
+@media (max-width: 720px) {
+    :root { --toolbar-height: 56px; }
+
+    .layout {
+        grid-template-columns: minmax(0, 1fr);
+        padding-top: 8px;
+        padding-bottom: max(8px, env(safe-area-inset-bottom));
+    }
+
+    /* Show the list until an applet is chosen, then show the viewer */
+    .viewer-panel { display: none; }
+    body.has-selection .viewer-panel { display: flex; }
+    body.has-selection .list-panel { display: none; }
+
+    .back-btn {
+        display: inline-flex;
+        min-width: 48px;
+        width: 48px;
+        height: 48px;
+        padding: 0;
+        margin-left: -8px;
+        border-radius: 50%;
+    }
+
+    .viewer-header { padding-left: 8px; }
+    .viewer-header .paper-btn:not(.back-btn) { min-width: 0; padding: 0 12px; }
+}
+
+
+/* =====================================================================
+   5. Photo plotter page (exif-plotter.html)
+   ===================================================================== */
+
+/* ---------- Status and summary ---------- */
+.status {
+    min-height: 0;
+    margin: 0 16px;
+    color: var(--secondary-text);
+    font-size: 12px;
+}
+
+.status:not(:empty) { margin-bottom: 12px; }
+
+.stats {
+    display: flex;
+    margin: 0 16px 12px;
+    border: 1px solid var(--divider);
+    border-radius: 2px;
+}
+
+.stat {
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 8px 12px;
+}
+
+.stat + .stat { border-left: 1px solid var(--divider); }
+
+.stat dt {
+    color: var(--secondary-text);
+    font-size: 12px;
+}
+
+.stat dd {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 500;
+    line-height: 1.3;
+    white-space: nowrap;
+}
+
+.route-note {
+    margin: -4px 16px 12px;
+    color: var(--secondary-text);
+    font-size: 12px;
+}
+
+/* ---------- Photo list ---------- */
+.photo-list {
+    flex: 1;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border-top: 1px solid var(--divider);
+}
+
+.photo-item {
+    display: flex;
+    align-items: center;
+    border-bottom: 1px solid var(--divider);
+}
+
+.photo-select {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 4px 10px 12px;
+    border: 0;
+    border-left: 4px solid transparent;
+    background: transparent;
+    font: inherit;
+    text-align: left;
+    color: inherit;
+    cursor: pointer;
+    transition: background-color 0.2s var(--ease-standard);
+    -webkit-tap-highlight-color: transparent;
+}
+
+.photo-select[aria-current="true"] {
+    border-left-color: var(--color-primary);
+    background: var(--color-primary-tint-strong);
+}
+
+.photo-select:focus-visible { outline-offset: -2px; }
+
+.thumb {
+    position: relative;
+    flex: none;
+    width: 64px;
+    height: 64px;
+}
+
+.thumb img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    border-radius: 2px;
+    background: var(--paper-grey-100);
+}
+
+/* Number matches the pin on the map */
+.badge {
+    position: absolute;
+    top: -6px;
+    left: -6px;
+    min-width: 22px;
+    height: 22px;
+    padding: 0 6px;
+    display: grid;
+    place-items: center;
+    border: 2px solid var(--paper-white);
+    border-radius: 11px;
+    background: var(--color-primary);
+    color: var(--paper-white);
+    font-size: 11px;
+    font-weight: 500;
+}
+
+.photo-text {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.photo-name {
+    font-weight: 500;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.photo-select[aria-current="true"] .photo-name { color: var(--color-primary-dark); }
+
+.photo-date { color: var(--secondary-text); }
+
+.photo-leg {
+    margin-top: 2px;
+    color: var(--color-primary-dark);
+    font-size: 12px;
+}
+
+.photo-remove { margin-right: 4px; }
+
+/* ---------- Empty state ---------- */
+.empty {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 24px 32px;
+    border-top: 1px solid var(--divider);
+    text-align: center;
+    color: var(--secondary-text);
+}
+
+.empty svg { opacity: 0.5; }
+
+.empty h2 {
+    margin: 8px 0 4px;
+    color: var(--primary-text);
+    font-size: 16px;
+    font-weight: 500;
+}
+
+.empty p { margin: 0; max-width: 28ch; }
+
+/* ---------- Map pins and controls ---------- */
+.pin-wrap { background: none; border: 0; }
+
+.pin {
+    width: 30px;
+    height: 30px;
+    display: grid;
+    place-items: center;
+    border: 2px solid var(--paper-white);
+    border-radius: 50%;
+    background: var(--color-primary);
+    color: var(--paper-white);
+    font: 500 13px/1 'Roboto', sans-serif;
+    box-shadow: var(--shadow-1);
+    transition: transform 0.15s var(--ease-standard), background-color 0.15s var(--ease-standard);
+}
+
+.pin--active {
+    background: var(--color-primary-dark);
+    transform: scale(1.25);
+}
+
+.map-fit {
+    position: absolute;
+    right: 10px;
+    bottom: 28px;
+    z-index: 1000;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 36px;
+    padding: 0 12px;
+    border: 0;
+    border-radius: 2px;
+    background: var(--paper-white);
+    color: var(--color-primary);
+    font: inherit;
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    box-shadow: var(--shadow-2);
+}
+
+/* ---------- Plotter: hover, touch, phones ---------- */
+@media (hover: hover) {
+    .photo-select:hover { background: var(--color-primary-tint); }
+    .photo-select[aria-current="true"]:hover { background: var(--color-primary-tint-strong); }
+    .map-fit:hover { background: var(--paper-grey-100); }
+}
+
+@media (pointer: coarse) {
+    .map-fit { height: 44px; }
+}
+
+@media (max-width: 800px) {
+    .photo-list {
+        flex: none;
+        overflow: visible;
+    }
+
+    .empty { padding: 24px 16px; }
+}
+
+
+/* =====================================================================
+   6. Photo metadata page (exif-metadata.html)
+   ===================================================================== */
+.page-metadata .sidebar { overflow-y: auto; }
+
+/* ---------- Photo ---------- */
+.photo { margin: 0 16px 16px; }
+
+.dropzone {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 32px 24px;
+    border: 2px dashed var(--divider);
+    border-radius: 4px;
+    text-align: center;
+    color: var(--secondary-text);
+}
+
+.dropzone svg { opacity: 0.5; }
+
+.dropzone h2 {
+    margin: 8px 0 4px;
+    color: var(--primary-text);
+    font-size: 16px;
+    font-weight: 500;
+}
+
+.dropzone p { margin: 0; max-width: 28ch; }
+
+.photo img {
+    display: block;
+    width: 100%;
+    max-height: 280px;
+    object-fit: contain;
+    border-radius: 2px;
+    background: var(--paper-grey-100);
+}
+
+.photo figcaption {
+    margin-top: 6px;
+    color: var(--secondary-text);
+    font-size: 12px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* ---------- Result sections ---------- */
+.section {
+    padding: 16px;
+    border-top: 1px solid var(--divider);
+}
+
+.section h2 {
+    margin: 0 0 12px;
+    font-size: 16px;
+    font-weight: 500;
+}
+
+.details { margin: 0; }
+.details > div + div { margin-top: 12px; }
+
+.details dt {
+    color: var(--secondary-text);
+    font-size: 12px;
+}
+
+.details dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+.details--row {
+    display: flex;
+    gap: 24px;
+    margin-top: 16px;
+}
+
+.details--row > div + div { margin-top: 0; }
+
+/* ---------- Weather ---------- */
+.weather-main {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.weather-main img {
+    flex: none;
+    width: 64px;
+    height: 64px;
+    background: var(--color-secondary);
+    border-radius: 50%;
+}
+
+.temp {
+    font-size: 32px;
+    font-weight: 400;
+    line-height: 1.1;
+}
+
+.weather-desc { color: var(--secondary-text); }
+
+.weather-message {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+}
+
+.weather-message p {
+    margin: 0;
+    color: var(--secondary-text);
+}
+
+@media (max-width: 800px) {
+    .dropzone { padding: 24px 16px; }
+}
+
+
+/* =====================================================================
+   Reduced motion (all pages)
+   ===================================================================== */
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { transition: none !important; animation: none !important; }
+}
