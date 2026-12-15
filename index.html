@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>EXIF Applets Library</title>
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -16,75 +16,112 @@
 
     <header class="paper-toolbar">
         <nav class="toolbar-top" aria-label="Main">
-            <a class="toolbar-link" href="index.html">Home</a>
-            <a class="toolbar-link" href="#applet-container">Applets</a>
+            <h1 class="toolbar-title">EXIF Applets Library</h1>
             <span class="toolbar-spacer"></span>
-            <a class="toolbar-link" aria-disabled="true" tabindex="-1">Disabled</a>
+            <a class="toolbar-link" href="index.html">Home</a>
         </nav>
     </header>
 
-    <main>
-        <h1 class="toolbar-title">EXIF Applets Library</h1>
-        <section class="paper search-card" role="search">
-            <div class="paper-input">
-                <input type="search" id="searchApplet" placeholder=" " autocomplete="off">
-                <label for="searchApplet">Search applets</label>
-                <span class="underline"></span>
+    <main class="layout">
+
+        <!-- Left column: search and applet list -->
+        <section class="paper list-panel" aria-label="Applets">
+            <div class="list-header" role="search">
+                <div class="paper-input">
+                    <input type="search" id="searchApplet" placeholder=" " autocomplete="off">
+                    <label for="searchApplet">Search applets</label>
+                    <span class="underline"></span>
+                </div>
+                <p class="result-count" id="resultCount" aria-live="polite"></p>
             </div>
-            <p class="result-count" id="resultCount" aria-live="polite"></p>
+            <ul class="applet-list" id="applet-container"></ul>
         </section>
 
-        <div class="applet-grid" id="applet-container"></div>
+        <!-- Right column: selected applet -->
+        <section class="paper viewer-panel" id="viewer" aria-label="Applet viewer">
+            <div class="viewer-header">
+                <button type="button" class="paper-btn back-btn" id="backBtn" aria-label="Back to applet list">
+                    <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg>
+                </button>
+                <h2 class="viewer-title" id="viewerTitle">Applet</h2>
+                <a class="paper-btn" id="openNewTab" href="#" target="_blank" rel="noopener" hidden>Open in new tab</a>
+                <div class="progress" aria-hidden="true"><div class="progress-bar"></div></div>
+            </div>
+
+            <div class="viewer-empty" id="viewerEmpty">
+                <h2>Select an applet</h2>
+                <p>Pick one from the list to open it here.</p>
+            </div>
+
+            <iframe class="viewer-frame" id="viewerFrame" title="Applet" hidden></iframe>
+        </section>
+
     </main>
 
 <script>
-    class AppletCard {
+    class AppletItem {
         constructor(title, description, link) {
             this.title = title;
             this.description = description;
             this.link = link;
         }
 
-        createCard() {
-            const card = document.createElement('article');
-            card.className = 'paper applet-card';
+        get id() {
+            return encodeURIComponent(this.link);
+        }
 
-            const content = document.createElement('div');
-            content.className = 'card-content';
+        createItem() {
+            const li = document.createElement('li');
 
-            const title = document.createElement('h2');
-            title.className = 'card-title';
+            const a = document.createElement('a');
+            a.className = 'applet-item';
+            a.href = `#${this.id}`;
+            a.dataset.id = this.id;
+
+            const title = document.createElement('span');
+            title.className = 'applet-item-title';
             title.textContent = this.title;
 
-            const text = document.createElement('p');
-            text.className = 'card-text';
-            text.textContent = this.description;
+            const desc = document.createElement('span');
+            desc.className = 'applet-item-desc';
+            desc.textContent = this.description;
 
-            content.append(title, text);
-
-            const actions = document.createElement('div');
-            actions.className = 'card-actions';
-
-            const button = document.createElement('a');
-            button.className = 'paper-btn';
-            button.href = this.link;
-            button.textContent = 'Go to applet';
-            button.setAttribute('aria-label', `Go to applet: ${this.title}`);
-
-            actions.appendChild(button);
-            card.append(content, actions);
-            return card;
+            a.append(title, desc);
+            li.appendChild(a);
+            return li;
         }
     }
 
     class AppletRenderer {
-        constructor(containerId, searchInputId, countId) {
-            this.container = document.getElementById(containerId);
-            this.searchInput = document.getElementById(searchInputId);
-            this.countLabel = document.getElementById(countId);
+        constructor() {
+            this.list = document.getElementById('applet-container');
+            this.searchInput = document.getElementById('searchApplet');
+            this.countLabel = document.getElementById('resultCount');
+
+            this.viewer = document.getElementById('viewer');
+            this.frame = document.getElementById('viewerFrame');
+            this.empty = document.getElementById('viewerEmpty');
+            this.viewerTitle = document.getElementById('viewerTitle');
+            this.openNewTab = document.getElementById('openNewTab');
+            this.backBtn = document.getElementById('backBtn');
+
+            this.baseTitle = document.title;
             this.appletData = [];
             this.filteredData = [];
+            this.selectedId = null;
+            this.mobileQuery = window.matchMedia('(max-width: 720px)');
+
             this.searchInput.addEventListener('input', () => this.filterApplets());
+            this.frame.addEventListener('load', () => this.viewer.classList.remove('loading'));
+            window.addEventListener('hashchange', () => this.selectFromHash());
+
+            this.backBtn.addEventListener('click', () => {
+                const previous = this.selectedId;
+                history.pushState('', document.title, location.pathname + location.search);
+                this.selectFromHash();
+                const item = this.list.querySelector(`[data-id="${CSS.escape(previous || '')}"]`);
+                if (item) item.focus({ preventScroll: true });
+            });
         }
 
         fetchAppletData(url) {
@@ -97,6 +134,7 @@
                     this.appletData = data;
                     this.filteredData = data;
                     this.renderApplets(this.filteredData);
+                    this.selectFromHash();
                 })
                 .catch(error => {
                     console.error('Error loading applet data:', error);
@@ -105,7 +143,7 @@
         }
 
         renderApplets(data) {
-            this.container.replaceChildren();
+            this.list.replaceChildren();
 
             if (data.length === 0) {
                 const hasQuery = this.searchInput.value.trim() !== '';
@@ -118,21 +156,22 @@
             }
 
             data.forEach(applet => {
-                const appletCard = new AppletCard(applet.title, applet.description, applet.link);
-                this.container.appendChild(appletCard.createCard());
+                const item = new AppletItem(applet.title, applet.description, applet.link);
+                this.list.appendChild(item.createItem());
             });
             this.countLabel.textContent = `${data.length} ${data.length === 1 ? 'applet' : 'applets'}`;
+            this.markSelected();
         }
 
         renderMessage(heading, body) {
-            const card = document.createElement('div');
-            card.className = 'paper state-card';
+            const li = document.createElement('li');
+            li.className = 'state-message';
             const h = document.createElement('h2');
             h.textContent = heading;
             const p = document.createElement('p');
             p.textContent = body;
-            card.append(h, p);
-            this.container.replaceChildren(card);
+            li.append(h, p);
+            this.list.replaceChildren(li);
         }
 
         filterApplets() {
@@ -143,12 +182,63 @@
             );
             this.renderApplets(this.filteredData);
         }
+
+        /* The URL hash holds the selected applet's link, so selections can be
+           bookmarked and the browser Back button returns to the list on phones. */
+        selectFromHash() {
+            const id = location.hash.slice(1);
+            const applet = this.appletData.find(a => encodeURIComponent(a.link) === id);
+
+            if (!applet) {
+                this.selectedId = null;
+                this.frame.hidden = true;
+                this.frame.removeAttribute('src');
+                this.empty.hidden = false;
+                this.viewer.classList.remove('loading');
+                this.viewerTitle.textContent = 'Applet';
+                this.openNewTab.hidden = true;
+                document.body.classList.remove('has-selection');
+                document.title = this.baseTitle;
+                this.markSelected();
+                return;
+            }
+
+            const changed = this.selectedId !== id;
+            this.selectedId = id;
+
+            this.viewerTitle.textContent = applet.title;
+            this.frame.title = applet.title;
+            this.openNewTab.href = applet.link;
+            this.openNewTab.hidden = false;
+            this.empty.hidden = true;
+            this.frame.hidden = false;
+            document.body.classList.add('has-selection');
+            document.title = `${applet.title} - ${this.baseTitle}`;
+
+            if (changed) {
+                this.viewer.classList.add('loading');
+                this.frame.src = applet.link;
+                if (this.mobileQuery.matches) this.backBtn.focus({ preventScroll: true });
+            }
+            this.markSelected();
+        }
+
+        markSelected() {
+            this.list.querySelectorAll('.applet-item').forEach(item => {
+                const isSelected = item.dataset.id === this.selectedId;
+                if (isSelected) {
+                    item.setAttribute('aria-current', 'true');
+                    if (!this.mobileQuery.matches) item.scrollIntoView({ block: 'nearest' });
+                } else {
+                    item.removeAttribute('aria-current');
+                }
+            });
+        }
     }
 
-    /* Ink ripple for paper buttons and toolbar links (event delegation,
-       so it also works for cards rendered after load) */
+    /* Ink ripple (event delegation, so it works for items rendered after load) */
     document.addEventListener('pointerdown', event => {
-        const target = event.target.closest('.paper-btn, .toolbar-link');
+        const target = event.target.closest('.paper-btn, .toolbar-link, .applet-item');
         if (!target) return;
 
         const rect = target.getBoundingClientRect();
@@ -162,7 +252,7 @@
         ripple.addEventListener('animationend', () => ripple.remove());
     });
 
-    const appletRenderer = new AppletRenderer('applet-container', 'searchApplet', 'resultCount');
+    const appletRenderer = new AppletRenderer();
     appletRenderer.fetchAppletData('applets.json');
 </script>
 </body>

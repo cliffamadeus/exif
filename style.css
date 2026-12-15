@@ -1,9 +1,10 @@
-/* ---------- Design tokens (Polymer paper palette) ---------- */
+/* ---------- Design tokens ---------- */
 :root {
     /* Primary: the usual blue */
     --color-primary: #0d6efd;
     --color-primary-dark: #0a58ca;
     --color-primary-tint: rgba(13, 110, 253, 0.08);
+    --color-primary-tint-strong: rgba(13, 110, 253, 0.12);
 
     /* Secondary: neutral grey */
     --color-secondary: #6c757d;
@@ -19,17 +20,22 @@
     /* Paper elevation, z1 to z4 */
     --shadow-1: 0 2px 2px 0 rgba(0,0,0,.14), 0 1px 5px 0 rgba(0,0,0,.12), 0 3px 1px -2px rgba(0,0,0,.2);
     --shadow-2: 0 4px 5px 0 rgba(0,0,0,.14), 0 1px 10px 0 rgba(0,0,0,.12), 0 2px 4px -1px rgba(0,0,0,.4);
-    --shadow-3: 0 6px 10px 0 rgba(0,0,0,.14), 0 1px 18px 0 rgba(0,0,0,.12), 0 3px 5px -1px rgba(0,0,0,.4);
-    --shadow-4: 0 8px 10px 1px rgba(0,0,0,.14), 0 3px 14px 2px rgba(0,0,0,.12), 0 5px 5px -3px rgba(0,0,0,.4);
 
     --ease-standard: cubic-bezier(0.4, 0, 0.2, 1);
     --toolbar-height: 64px;
+    --list-width: clamp(260px, 28vw, 360px);
 }
 
 *, *::before, *::after { box-sizing: border-box; }
 
+html, body { height: 100%; }
+
 body {
     margin: 0;
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    height: 100dvh;
     font-family: 'Roboto', 'Noto', sans-serif;
     font-size: 14px;
     line-height: 1.5;
@@ -38,9 +44,11 @@ body {
     -webkit-font-smoothing: antialiased;
 }
 
-/* ---------- Toolbar (paper-toolbar tall) ---------- */
+/* ---------- Toolbar (paper-toolbar) ---------- */
 .paper-toolbar {
+    flex: none;
     position: relative;
+    z-index: 3;
     padding: 0 max(16px, env(safe-area-inset-right)) 0 max(16px, env(safe-area-inset-left));
     padding-top: env(safe-area-inset-top);
     background: var(--color-primary);
@@ -53,11 +61,20 @@ body {
     align-items: center;
     height: var(--toolbar-height);
     gap: 8px;
-    overflow-x: auto;
-    scrollbar-width: none;
 }
 
-.toolbar-top::-webkit-scrollbar { display: none; }
+.toolbar-title {
+    margin: 0;
+    min-width: 0;
+    font-size: 20px;
+    font-weight: 500;
+    line-height: 1.2;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.toolbar-spacer { flex: 1; }
 
 .toolbar-link {
     position: relative;
@@ -76,26 +93,19 @@ body {
     text-decoration: none;
 }
 
-.toolbar-link[aria-disabled="true"] {
-    opacity: 0.4;
-    pointer-events: none;
+.toolbar-link:focus-visible {
+    outline: 2px solid var(--paper-white);
+    outline-offset: 2px;
 }
 
-.toolbar-spacer { flex: 1; }
-
-.toolbar-title {
-    margin: 0 0 16px;
-    font-size: clamp(24px, 6.5vw, 32px);
-    font-weight: 400;
-    line-height: 1.2;
-    overflow-wrap: anywhere;
-}
-
-/* ---------- Layout ---------- */
-main {
-    max-width: 1120px;
-    margin: 32px auto 48px;
-    padding: 0 max(16px, env(safe-area-inset-right)) env(safe-area-inset-bottom) max(16px, env(safe-area-inset-left));
+/* ---------- Two-column layout ---------- */
+.layout {
+    flex: 1;
+    min-height: 0;                       /* lets the panels scroll instead of the page */
+    display: grid;
+    grid-template-columns: var(--list-width) minmax(0, 1fr);
+    gap: 16px;
+    padding: 16px max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
 }
 
 /* ---------- Paper material ---------- */
@@ -105,10 +115,20 @@ main {
     box-shadow: var(--shadow-1);
 }
 
+.list-panel,
+.viewer-panel {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    min-width: 0;
+    overflow: hidden;
+}
+
 /* ---------- paper-input (floating label) ---------- */
-.search-card {
-    padding: 8px 16px 16px;
-    box-shadow: var(--shadow-3);
+.list-header {
+    flex: none;
+    padding: 4px 16px 12px;
+    border-bottom: 1px solid var(--divider);
 }
 
 .paper-input {
@@ -123,7 +143,7 @@ main {
     border-bottom: 1px solid var(--color-secondary);
     background: transparent;
     font: inherit;
-    font-size: 16px;
+    font-size: 16px;                     /* 16px stops iOS Safari zooming on focus */
     color: var(--primary-text);
     outline: none;
     -webkit-appearance: none;
@@ -169,52 +189,153 @@ main {
     font-size: 12px;
 }
 
-/* ---------- Card grid ---------- */
-.applet-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
-    gap: 16px;
-    margin-top: 24px;
-}
-
-/* ---------- paper-card ---------- */
-.applet-card {
-    display: flex;
-    flex-direction: column;
-    transition: box-shadow 0.28s var(--ease-standard);
-}
-
-.applet-card:focus-within { box-shadow: var(--shadow-4); }
-
-@media (hover: hover) {
-    .applet-card:hover { box-shadow: var(--shadow-4); }
-}
-
-.card-content {
+/* ---------- Applet list (paper-item) ---------- */
+.applet-list {
     flex: 1;
-    padding: 16px;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    overflow-y: auto;
+    overscroll-behavior: contain;
 }
 
-.card-title {
-    margin: 0 0 8px;
+.applet-list li + li { border-top: 1px solid var(--divider); }
+
+.applet-item {
+    position: relative;
+    overflow: hidden;
+    display: block;
+    padding: 12px 16px 12px 12px;
+    border-left: 4px solid transparent;
+    color: inherit;
+    text-decoration: none;
+    transition: background-color 0.2s var(--ease-standard);
+    -webkit-tap-highlight-color: transparent;
+}
+
+.applet-item[aria-current="true"] {
+    border-left-color: var(--color-primary);
+    background: var(--color-primary-tint-strong);
+}
+
+.applet-item:focus-visible {
+    outline: 2px solid var(--color-primary-dark);
+    outline-offset: -2px;
+}
+
+.applet-item-title {
+    display: block;
+    font-size: 16px;
+    font-weight: 500;
+    line-height: 1.3;
     overflow-wrap: anywhere;
+}
+
+.applet-item[aria-current="true"] .applet-item-title { color: var(--color-primary-dark); }
+
+.applet-item-desc {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    margin-top: 2px;
+    color: var(--secondary-text);
+    overflow-wrap: anywhere;
+}
+
+/* ---------- Empty and error states ---------- */
+.state-message,
+.viewer-empty {
+    padding: 32px 16px;
+    text-align: center;
+}
+
+.state-message h2,
+.viewer-empty h2 {
+    margin: 0 0 8px;
+    font-size: 20px;
+    font-weight: 500;
+}
+
+.state-message p,
+.viewer-empty p {
+    margin: 0;
+    color: var(--secondary-text);
+}
+
+/* ---------- Viewer ---------- */
+.viewer-header {
+    flex: none;
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 56px;
+    padding: 0 8px 0 16px;
+    border-bottom: 1px solid var(--divider);
+}
+
+.viewer-title {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
     font-size: 20px;
     font-weight: 500;
     line-height: 1.3;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
-.card-text {
-    margin: 0;
-    overflow-wrap: anywhere;
-    color: var(--secondary-text);
-    font-size: 14px;
-}
-
-.card-actions {
+.viewer-empty {
+    flex: 1;
     display: flex;
-    justify-content: flex-end;
-    padding: 8px;
-    border-top: 1px solid var(--divider);
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+}
+
+.viewer-empty[hidden],
+.viewer-frame[hidden],
+.paper-btn[hidden] { display: none; }
+
+.viewer-frame {
+    flex: 1;
+    width: 100%;
+    min-height: 0;
+    border: 0;
+    background: var(--paper-white);
+}
+
+/* Back button only exists on phones (see media query) */
+.back-btn { display: none; }
+
+/* ---------- paper-progress (indeterminate) ---------- */
+.progress {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: -1px;
+    height: 3px;
+    overflow: hidden;
+    opacity: 0;
+    transition: opacity 0.2s var(--ease-standard);
+}
+
+.viewer-panel.loading .progress { opacity: 1; }
+
+.progress-bar {
+    width: 40%;
+    height: 100%;
+    background: var(--color-primary);
+    animation: progress 1.2s var(--ease-standard) infinite;
+}
+
+@keyframes progress {
+    from { transform: translateX(-100%); }
+    to   { transform: translateX(250%); }
 }
 
 /* ---------- paper-button (flat + ripple) ---------- */
@@ -224,32 +345,27 @@ main {
     display: inline-flex;
     align-items: center;
     justify-content: center;
+    flex-shrink: 0;
     min-width: 88px;
     height: 36px;
     padding: 0 16px;
+    border: 0;
     border-radius: 2px;
+    background: transparent;
     color: var(--color-primary);
+    font: inherit;
     font-size: 14px;
     font-weight: 500;
     letter-spacing: 0.02em;
     text-transform: uppercase;
     text-decoration: none;
+    cursor: pointer;
     transition: background-color 0.2s var(--ease-standard);
     -webkit-tap-highlight-color: transparent;
 }
 
-@media (hover: hover) {
-    background: var(--color-primary-tint);
-    .toolbar-link:hover { background: rgba(255, 255, 255, 0.12); }
-}
-
 .paper-btn:focus-visible {
     outline: 2px solid var(--color-primary-dark);
-    outline-offset: 2px;
-}
-
-.toolbar-link:focus-visible {
-    outline: 2px solid var(--paper-white);
     outline-offset: 2px;
 }
 
@@ -267,61 +383,51 @@ main {
     to { transform: scale(1); opacity: 0; }
 }
 
-/* ---------- Empty and error states ---------- */
-.state-card {
-    grid-column: 1 / -1;
-    padding: 32px 16px;
-    text-align: center;
+/* Hover only where hover exists, so touch screens don't get stuck states */
+@media (hover: hover) {
+    .paper-btn:hover { background: var(--color-primary-tint); }
+    .toolbar-link:hover { background: rgba(255, 255, 255, 0.12); }
+    .applet-item:hover { background: var(--color-primary-tint); }
+    .applet-item[aria-current="true"]:hover { background: var(--color-primary-tint-strong); }
 }
 
-.state-card h2 {
-    margin: 0 0 8px;
-    font-size: 20px;
-    font-weight: 500;
-}
-
-.state-card p {
-    margin: 0;
-    color: var(--secondary-text);
-}
-
-/* ---------- Small screens and reduced motion ---------- */
 /* Touch devices: 48px minimum tap targets */
 @media (pointer: coarse) {
-    .toolbar-link { height: 48px; }
+    .toolbar-link,
     .paper-btn { height: 48px; }
+    .applet-item { padding-top: 14px; padding-bottom: 14px; }
 }
 
-/* Phones */
-@media (max-width: 600px) {
+/* ---------- Phones: one column, list OR viewer ---------- */
+@media (max-width: 720px) {
     :root { --toolbar-height: 56px; }
 
-    main { margin-top: 20px; }
-
-    .applet-grid {
-        grid-template-columns: 1fr;
-        gap: 12px;
-        margin-top: 16px;
+    .layout {
+        grid-template-columns: minmax(0, 1fr);
+        padding-top: 8px;
+        padding-bottom: max(8px, env(safe-area-inset-bottom));
     }
 
-    .search-card {
-        position: sticky;
-        top: 8px;
-        z-index: 2;
+    /* Show the list until an applet is chosen, then show the viewer */
+    .viewer-panel { display: none; }
+    body.has-selection .viewer-panel { display: flex; }
+    body.has-selection .list-panel { display: none; }
+
+    .back-btn {
+        display: inline-flex;
+        min-width: 48px;
+        width: 48px;
+        height: 48px;
+        padding: 0;
+        margin-left: -8px;
+        border-radius: 50%;
     }
 
-    .card-content { padding: 16px 16px 12px; }
-
-    /* Full-width action button, easier to tap one-handed */
-    .card-actions { padding: 4px 8px; }
-    .card-actions .paper-btn { width: 100%; }
+    .viewer-header { padding-left: 8px; }
+    .viewer-header .paper-btn:not(.back-btn) { min-width: 0; padding: 0 12px; }
 }
 
-/* Tablets */
-@media (min-width: 601px) and (max-width: 900px) {
-    .applet-grid { grid-template-columns: repeat(2, 1fr); }
-}
-
+/* ---------- Reduced motion ---------- */
 @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { transition: none !important; animation: none !important; }
 }
